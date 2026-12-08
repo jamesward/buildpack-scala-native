@@ -21,6 +21,6 @@ nativeConfig ~= { c =>
 // matching how real Scala Native apps declare dependencies.
 libraryDependencies += "org.scalameta" %% "munit" % "1.0.2" % Test
 
-// munit 1.0.2 pins an older scala-native test-interface than the 0.5.12 plugin;
+// munit 1.0.2 pins an older scala-native test-interface than the 0.5.13 plugin;
 // downgrade sbt's strict eviction check to a warning so resolution succeeds.
 ThisBuild / evictionErrorLevel := Level.Warn
