@@ -1,9 +1,9 @@
 // Minimal Scala Native sample app used by the buildpack smoke tests.
 // The Scala Native plugin (added in project/plugins.sbt) provides the
 // `nativeLink` task that ahead-of-time compiles this app to a native binary.
-scalaVersion := "3.3.4"
+scalaVersion := "3.3.9"
 
-// `name` drives the produced binary name: target/scala-3.3.4/<name>-out
+// `name` drives the produced binary name: target/scala-3.3.9/<name>-out
 name := "hello-native"
 
 enablePlugins(ScalaNativePlugin)
