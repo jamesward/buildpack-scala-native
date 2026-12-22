@@ -53,7 +53,9 @@ case "\$*" in
     mkdir -p "$(dirname "$fake_bin")/native"
     : > "$(dirname "$fake_bin")/native/foo.o"
     : > "$(dirname "$fake_bin")/native/foo.ll"
-    printf '#!/bin/sh\necho cimdtest\n' > "$fake_bin"
+    # Like cimdapp, the app uses kyo-net: its binary carries the flag name
+    # \`kyo.net.backend\`, which bin/compile keys the KYO_NET_BACKEND default on.
+    printf '#!/bin/sh\n# kyo.net.backend\necho cimdtest\n' > "$fake_bin"
     chmod +x "$fake_bin"
     echo '[success] elapsed time: 28 s'
     ;;
@@ -79,10 +81,21 @@ echo "       bin/cimdtest shipped (sbt 2.x \${OUT} path resolved)"
 [[ ! -e $build/Procfile ]] || { echo "FAIL: unexpected Procfile in slug"; exit 1; }
 echo "       no Procfile in slug (as expected)"
 
-# Slug is binary-only.
+# Slug is binary-only apart from the kyo-net runtime default in .profile.d/.
 got=$(ls -A "$build" | sort)
-[[ $got == "bin" ]] || { echo "FAIL: slug root not binary-only: $got"; exit 1; }
-echo "       slug root contains only bin/"
+expected=$(printf '%s\n' bin .profile.d | sort)
+[[ $got == "$expected" ]] || { echo "FAIL: unexpected slug root: $got"; exit 1; }
+echo "       slug root contains only bin/ and .profile.d/"
+
+# The binary uses kyo-net, so the .profile.d default must ship and default
+# KYO_NET_BACKEND only when unset.
+prof="$build/.profile.d/kyo-net-backend.sh"
+[[ -f $prof ]] || { echo "FAIL: .profile.d/kyo-net-backend.sh missing"; exit 1; }
+[[ "$(unset KYO_NET_BACKEND; . "$prof"; echo "$KYO_NET_BACKEND")" == "epoll" ]] \
+  || { echo "FAIL: profile.d did not default to epoll when unset"; exit 1; }
+[[ "$(KYO_NET_BACKEND=io_uring; . "$prof"; echo "$KYO_NET_BACKEND")" == "io_uring" ]] \
+  || { echo "FAIL: profile.d overrode a user-set KYO_NET_BACKEND"; exit 1; }
+echo "       .profile.d/kyo-net-backend.sh defaults to epoll and respects an explicit value"
 
 echo "-----> bin/release (must default web to the binary)"
 rel=$("$buildpack/bin/release" "$build")

@@ -299,6 +299,33 @@ if [[ -n $PROCFILE_SRC ]]; then
   status "Using Procfile from ${PROCFILE_SRC#$BUILD_DIR/}"
 fi
 
+# ---- runtime env defaults (.profile.d) --------------------------------------
+# Heroku sources every $HOME/.profile.d/*.sh at dyno boot, AFTER the app's
+# config vars are already exported into the environment. So a `${VAR:-default}`
+# here sets a default the user can always override with `heroku config:set VAR`.
+#
+# kyo-net (getkyo.io, used by kyo-http) auto-selects the io_uring I/O backend on
+# Linux when the kernel advertises it, but a Heroku dyno runs under a container
+# seccomp policy where io_uring is unreliable — the ring can initialize yet
+# stall at runtime (requests hang). We therefore default kyo-net to the epoll
+# backend, which is the safe readiness backend for this environment. Any app
+# that genuinely wants io_uring can `heroku config:set KYO_NET_BACKEND=io_uring`.
+#
+# Only apps that use kyo-net get this default. kyo-net reads its backend from
+# the flag `kyo.net.backend` (env var KYO_NET_BACKEND), and that name is in
+# every binary that links kyo-net, so we key on it rather than on a library
+# version or C symbol. Other apps' slugs get no .profile.d/.
+if grep -qaF 'kyo.net.backend' "$BINARY"; then
+  mkdir -p "$SLUG_TMP/.profile.d"
+  cat > "$SLUG_TMP/.profile.d/kyo-net-backend.sh" <<'PROFILE'
+# Default the kyo-net I/O backend to epoll on Heroku dynos, where the container
+# seccomp policy makes io_uring unreliable. Only applies when the user has not
+# set KYO_NET_BACKEND themselves (config vars are exported before this runs).
+export KYO_NET_BACKEND="${KYO_NET_BACKEND:-epoll}"
+PROFILE
+  status "kyo-net detected: runtime default KYO_NET_BACKEND=epoll (override with 'heroku config:set KYO_NET_BACKEND=...')"
+fi
+
 status "Replacing build dir with slug contents (binary only, source dropped)"
 cd /
 find "$BUILD_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +

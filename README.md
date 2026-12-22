@@ -113,12 +113,24 @@ dropped, because a Scala Native binary needs none of them at runtime:
 .                      <-- slug root
 ├── bin/
 │   └── <app-name>     # the native executable produced by `nativeLink`
-└── Procfile           # preserved from your repo (if any)
+├── Procfile           # preserved from your repo (if any)
+└── .profile.d/
+    └── kyo-net-backend.sh  # only for apps that use kyo-net (see below)
 ```
 
 The binary is placed at `bin/<app-name>` (any `-out` suffix scala-native adds
 is stripped for a cleaner process name). Dropping everything else keeps the
 slug tiny and makes the "no JVM at runtime" guarantee explicit.
+
+### kyo-net apps: `KYO_NET_BACKEND=epoll` by default
+
+[kyo-net](https://getkyo.io) (used by `kyo-http`) picks io_uring on Linux when
+the kernel offers it. On Heroku dynos io_uring can initialize and then stall,
+so requests hang. When the binary uses kyo-net (it contains kyo-net's flag name
+`kyo.net.backend`), `bin/compile` adds `.profile.d/kyo-net-backend.sh`, which
+sets `KYO_NET_BACKEND=epoll` at dyno boot unless the app already sets it. To
+use io_uring anyway, run `heroku config:set KYO_NET_BACKEND=io_uring`. Apps that
+don't use kyo-net get no `.profile.d/`.
 
 ## Procfile
 

@@ -103,11 +103,12 @@ done
 echo "       source tree, ./sbt, target/, and .jdk all correctly dropped"
 
 # Slug root should contain exactly: bin/ and Procfile (order-independent).
+# The fixture's binary doesn't use kyo-net, so no .profile.d/ default ships.
 got=$(ls -A "$build" | sort)
 expected=$(printf '%s\n' bin Procfile | sort)
 [[ $got == "$expected" ]] \
   || { echo "FAIL: slug root has unexpected entries:"; printf '  %s\n' "$got"; exit 1; }
-echo "       slug root contains only bin/ and Procfile"
+echo "       slug root contains only bin/ and Procfile (no kyo-net, so no .profile.d/)"
 
 echo
 echo "-----> bin/release"
