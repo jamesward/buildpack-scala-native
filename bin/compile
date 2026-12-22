@@ -101,6 +101,13 @@ SCALA_NATIVE_APP_DIR="$BUILD_DIR" \
 cd "$BUILD_DIR"
 sbt_launcher || fail "no ./sbta or ./sbt launcher in $BUILD_DIR"
 
+# Run sbt in the foreground (`--server`, supported by both ./sbta and sbt's
+# own launcher script). Otherwise sbt 2.x uses its thin client, which leaves an
+# sbt server running in the background after each command. That server keeps
+# writing project/target/ (active.json, streams) and recreates it after the
+# build dir is replaced below, so an empty project/target/ ends up in the slug.
+SBT_FG=--server
+
 # Multi-project support: if SBT_PROJECT is set (typically via
 # `heroku config:set SBT_PROJECT=<id>`), scope every sbt command to that
 # subproject. When unset, sbt uses the current (root) project.
@@ -136,7 +143,7 @@ else
 fi
 
 status "Running $SBT $link_cmd (Scala Native mode: $SCALA_NATIVE_MODE)"
-"$SBT" "; $set_mode ; $link_cmd"
+"$SBT" "$SBT_FG" "; $set_mode ; $link_cmd"
 
 # Ask sbt for the produced binary path. With sbt 2.0 we disable the supershell
 # so task output is plain, newline-terminated log lines instead of cursor-
@@ -149,7 +156,7 @@ status "Running $SBT $link_cmd (Scala Native mode: $SCALA_NATIVE_MODE)"
 # error path and always prints the captured output for triage.
 status "Asking sbt for $show_key"
 set +e
-SBT_OUT=$("$SBT" -no-colors -Dsbt.supershell=false "; $set_mode ; show $show_key" 2>&1)
+SBT_OUT=$("$SBT" "$SBT_FG" -no-colors -Dsbt.supershell=false "; $set_mode ; show $show_key" 2>&1)
 SBT_RC=$?
 set -e
 if [[ $SBT_RC -ne 0 ]]; then
@@ -227,7 +234,7 @@ if [[ -n $SBT_PROJECT ]]; then
   base_key="$SBT_PROJECT / baseDirectory"
   status "Asking sbt for $base_key"
   set +e
-  BASE_OUT=$("$SBT" -no-colors -Dsbt.supershell=false "show $base_key" 2>&1)
+  BASE_OUT=$("$SBT" "$SBT_FG" -no-colors -Dsbt.supershell=false "show $base_key" 2>&1)
   BASE_RC=$?
   set -e
   if [[ $BASE_RC -ne 0 ]]; then
