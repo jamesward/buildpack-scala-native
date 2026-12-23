@@ -5,6 +5,7 @@
     ]
   },
   "enabledMcpjsonServers": [
-    "javadocs"
+    "javadocs",
+    "skills"
   ]
 }
